@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The approval hook no longer depends on the file name `ac.py`.** It asks before `apply` whatever the CLI is called (renamed, copied, symlinked or installed as a command) when `apply` is followed by a plan id or `--confirm`, and before creating a read-write profile when `profile`, `add` and `read-write` (or `--mode=read-write`) appear in one command. Other tools' `apply` (`git apply`, `kubectl apply`, `terraform apply`) stays silent.
+
 ## 1.2.1 — 2026-11-16
 
 Ready for Anthropic's plugin directory. Nothing changes in what the skill or `ac.py` does.
