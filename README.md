@@ -62,6 +62,48 @@ Sensible ways to start:
 
 ## Install
 
+### Standalone CLI
+
+From the repository root, install the CLI into an isolated environment with [pipx](https://pipx.pypa.io/).
+
+```sh
+pipx install .
+armorcode --version
+armorcode --help
+```
+
+The `armorcode` command runs the same CLI as `ac.py`. You can set up a read-only profile directly from the terminal using an existing scoped ArmorCode API key supplied in the `ARMORCODE_TOKEN` environment variable.
+
+```sh
+armorcode profile add dev --token-env ARMORCODE_TOKEN --mode read-only
+armorcode --profile dev ping
+```
+
+#### Black Duck SBOM and Snyk findings
+
+In Black Duck, export the application version's full BOM as **CycloneDX 1.5 or 1.6 JSON**. Use a development subgroup with the SBOM feature, a configured CycloneDX tool, and an existing environment. The example uses subgroup `123` and environment `Development`. Replace both with your own values.
+
+```sh
+armorcode profile add dev-write --token-env ARMORCODE_WRITE_TOKEN --mode read-write
+armorcode --profile dev-write plan scan-upload --tool CycloneDX \
+  --subgroup 123 --env Development --file blackduck-sbom.json
+```
+
+Set `ARMORCODE_WRITE_TOKEN` to a separate scoped API key with the `CREATE_TOOLS` permission. Review the plan and the upload's replacement semantics before applying. If you approve the upload, use the plan ID and confirmation code it prints.
+
+```sh
+armorcode --profile dev-write apply PLAN_ID --confirm CODE
+```
+
+See the [upload and SBOM reference](plugins/armorcode/skills/armorcode-api/references/integrations.md#2-uploading-scan-results) for details.
+
+With the Snyk connector mapped to the same subgroup, use the read-only profile to see which sources have synced and query the Snyk findings. Replace `Snyk` with the source value returned by the first command if it differs in your tenant.
+
+```sh
+armorcode --profile dev findings values --field source --filters '{"subProduct":[123]}'
+armorcode --profile dev findings list --filters '{"subProduct":[123],"source":["Snyk"]}'
+```
+
 ### Plugins (skill plus approval hook)
 
 | Agent | How to install | Hook |
@@ -142,4 +184,3 @@ evals/                                   behavior test prompts for the skill
 ## License
 
 [Apache License 2.0](LICENSE). Contributions welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). "ArmorCode" is a trademark of ArmorCode Inc.; the license doesn't grant rights to use it.
-
