@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import Mock, call
 
 TMP = tempfile.mkdtemp()
 os.environ["ARMORCODE_HOME"] = TMP                      # must be set before importing ac
@@ -79,6 +80,25 @@ class Filters(unittest.TestCase):
 
     def test_valid(self):
         ac.check_filters({"severity": ["High"], "id_term": [1], "aqlQueryV2": ["x = 1"], "keyValue.team": ["a"]})
+
+    def test_aql_check_preserves_scope_in_count_and_diagnostics(self):
+        client = ac.Client("t", dict(PROFILE, business_unit_id=123))
+        client.read_post = Mock(return_value={"stats": {"Reported": {"count": 0}}})
+        clauses = ["severity = 'Critical'", "baseScore > 9"]
+        aql = " AND ".join(clauses)
+        options = ["--org", "pinned", "--filters", '{"status": ["OPEN"]}', "--aql", aql]
+        parser = ac.build_parser()
+        with redirect_stdout(io.StringIO()):
+            for action in ("count", "aql-check"):
+                args = parser.parse_args(["findings", action] + options)
+                self.assertEqual(ac.cmd_findings(client, args), ac.EXIT_OK)
+
+        scope = {"status": ["OPEN"], "businessUnit": [123]}
+        expected = [
+            call("/user/findings/findingStats/all", {"filters": dict(scope, aqlQueryV2=[query])})
+            for query in [aql, aql] + clauses
+        ]
+        self.assertEqual(client.read_post.call_args_list, expected)
 
 
 class Risk(unittest.TestCase):
