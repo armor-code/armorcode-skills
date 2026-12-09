@@ -1462,7 +1462,7 @@ def cmd_findings(c, args):
         if not args.aql:
             raise Refused("--aql is required")
         try:
-            n = reported_count(c, {"aqlQueryV2": [args.aql]})
+            n = reported_count(c, filters)
         except ApiError as e:
             print(f"INVALID: {e}")
             return EXIT_API
@@ -1475,7 +1475,8 @@ def cmd_findings(c, args):
                 print("Zero matches. Each condition on its own:")
                 for cl in clauses:
                     try:
-                        print(f"  {reported_count(c, {'aqlQueryV2': [cl]}):>12,}  {cl}")
+                        clause_filters = dict(filters, aqlQueryV2=[cl])
+                        print(f"  {reported_count(c, clause_filters):>12,}  {cl}")
                     except ApiError as e:
                         print(f"  {'invalid':>12}  {cl}  ({e})")
                 print("A condition with 0 on its own is the one to question; otherwise the combination is empty.")
