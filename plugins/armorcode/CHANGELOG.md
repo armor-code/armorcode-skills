@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 1.3.0 — 2026-12-09
+
+Use the CLI on its own as an `armorcode` command, and an approval hook that no longer depends on the file name `ac.py`.
 
 - **The approval hook no longer depends on the file name `ac.py`.** It asks before `apply` whatever the CLI is called (renamed, copied, symlinked or installed as a command) when `apply` is followed by a plan id or `--confirm`, and before creating a read-write profile when `profile`, `add` and `read-write` (or `--mode=read-write`) appear in one command. Other tools' `apply` (`git apply`, `kubectl apply`, `terraform apply`) stays silent.
-- **An `armorcode` command for use without an agent.** `pipx install git+https://github.com/armor-code/armorcode-skills` installs `ac.py` as `armorcode`, from a new `pyproject.toml` whose version comes from `ac.py`. Help, `--version` and the commands it suggests (a plan's Apply line, setup hints) use the name it was run as. The plugin doesn't use it and keeps running its own copy.
+- **An `armorcode` command for use without an agent.** `pipx install git+https://github.com/armor-code/armorcode-skills` installs `ac.py` as `armorcode`, from a new `pyproject.toml` whose version comes from `ac.py`. Help, `--version` and the commands it suggests (a plan's Apply line, setup hints) use the name it was run as. The plugin doesn't use it and keeps running its own copy. Based on an outside proposal ([#2](https://github.com/armor-code/armorcode-skills/pull/2)).
 - **`apply` refuses a plan built by a different version.** The plugin and an installed `armorcode` share `~/.armorcode`, so without this one could apply a plan the other wrote.
 - **The skill runs its own bundled `ac.py`,** not an `armorcode` command on the PATH, which may be another version.
+- **`findings aql-check` counts within `--org` and `--filters`,** like `findings count`, including in its per-condition breakdown of a zero-match query. It used to check the AQL alone, so the two commands could disagree. Contributed from outside ([#1](https://github.com/armor-code/armorcode-skills/pull/1)).
 - `tools/build.py` keeps local `*.egg-info` build folders out of the release zips. CI installs the package on every OS and checks that the command runs.
 
 ## 1.2.1 — 2026-11-16

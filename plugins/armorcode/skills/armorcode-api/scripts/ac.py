@@ -32,7 +32,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 
 
 def prog_name(argv0):
