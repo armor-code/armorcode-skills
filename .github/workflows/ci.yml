@@ -33,6 +33,12 @@ jobs:
         run: python tests/test_guard.py
       - name: Build zips
         run: python tools/build.py
+      - name: Installs as the armorcode command
+        shell: bash
+        run: |
+          python -m pip install .
+          armorcode --version | grep -q "^armorcode "
+          armorcode findings --help > /dev/null
 
   agents:
     name: Installs in each agent

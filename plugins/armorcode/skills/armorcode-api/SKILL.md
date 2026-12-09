@@ -12,7 +12,7 @@ metadata:
 
 This skill lets you read and change an ArmorCode tenant through its REST API, with guardrails. The guardrails reduce risk but don't remove it. Whether to work against a production tenant, and whether to approve each change, is always the user's decision; never describe the skill as production-safe. It ships with `scripts/ac.py`, a dependency-free Python CLI that does the HTTP work and handles the API's quirks: pagination, rate limits, full-replace endpoints, async jobs and silent no-ops. Use it rather than hand-written curl.
 
-Below, `ac.py` means `python3 <this skill's directory>/scripts/ac.py`. Resolve it from the folder this SKILL.md was loaded from; Claude Code also exposes that folder as `${CLAUDE_SKILL_DIR}`. On Windows, where `python3` is often missing, use `python` or `py -3` instead; check once with `python --version` (3.8+ needed).
+Below, `ac.py` means `python3 <this skill's directory>/scripts/ac.py`. Resolve it from the folder this SKILL.md was loaded from; Claude Code also exposes that folder as `${CLAUDE_SKILL_DIR}`. On Windows, where `python3` is often missing, use `python` or `py -3` instead; check once with `python --version` (3.8+ needed). If an `armorcode` command is also installed, don't use it: it can be a different version, and a plan only applies with the version that built it.
 
 ## The safety contract
 

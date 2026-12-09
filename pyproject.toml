@@ -1,0 +1,27 @@
+# Installs ac.py as an `armorcode` command, for use without an agent:
+#   pipx install git+https://github.com/armor-code/armorcode-skills
+# The plugin doesn't use this file: it runs its own bundled copy of ac.py.
+# The version comes from VERSION in ac.py, so a release has nothing to bump here.
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "armorcode-cli"
+description = "Command-line client for the ArmorCode REST API, with dry runs, approvals, backups and verification"
+dynamic = ["version"]
+requires-python = ">=3.8"
+
+[project.urls]
+Homepage = "https://github.com/armor-code/armorcode-skills"
+
+[project.scripts]
+armorcode = "ac:main"
+
+[tool.setuptools]
+package-dir = {"" = "plugins/armorcode/skills/armorcode-api/scripts"}
+py-modules = ["ac"]
+
+[tool.setuptools.dynamic]
+version = {attr = "ac.VERSION"}

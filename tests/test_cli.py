@@ -68,6 +68,20 @@ class Plans(unittest.TestCase):
         with self.assertRaises(ac.Refused):
             ac.load_plan("../plans/p-20261023-120000-abcd")
 
+    def test_apply_refuses_a_plan_from_another_version(self):
+        # The plugin's ac.py and a pip-installed `armorcode` share ~/.armorcode; neither may apply the other's plan.
+        older = self.make()
+        older["tool_version"] = "0.0.1"
+        older["hash"] = ac.plan_hash(older)                    # validly signed, just by another version
+        (ac.PLANS_DIR / f"{older['id']}.json").write_text(json.dumps(older), encoding="utf-8")
+        args = ac.build_parser().parse_args(["apply", older["id"], "--confirm", "zzzzzz"])
+        with self.assertRaisesRegex(ac.Refused, "built by version 0.0.1"):
+            ac.cmd_apply(self.c, args)
+        same = self.make()                                     # same version: passes, stops at the confirm code
+        args = ac.build_parser().parse_args(["apply", same["id"], "--confirm", "zzzzzz"])
+        with self.assertRaisesRegex(ac.Refused, "Confirmation code"):
+            ac.cmd_apply(self.c, args)
+
 
 class Filters(unittest.TestCase):
     def test_unknown_key_refused(self):
@@ -193,6 +207,14 @@ class TokenSources(unittest.TestCase):
             self.assertIn("--token-env", str(cm.exception))
         finally:
             ac.sys.platform = saved
+
+
+class CommandName(unittest.TestCase):
+    def test_named_after_how_it_was_run(self):
+        for argv0, name in [("/home/me/.local/bin/armorcode", "armorcode"),
+                            (r"C:\Users\me\.local\bin\armorcode.exe", "armorcode"),
+                            ("/x/skills/armorcode-api/scripts/ac.py", "ac.py"), ("ac.py", "ac.py"), ("", "ac.py")]:
+            self.assertEqual(ac.prog_name(argv0), name, argv0)
 
 
 if __name__ == "__main__":
