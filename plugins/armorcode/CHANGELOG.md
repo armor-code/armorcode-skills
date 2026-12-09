@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The approval hook no longer depends on the file name `ac.py`.** It asks before `apply` whatever the CLI is called (renamed, copied, symlinked or installed as a command) when `apply` is followed by a plan id or `--confirm`, and before creating a read-write profile when `profile`, `add` and `read-write` (or `--mode=read-write`) appear in one command. Other tools' `apply` (`git apply`, `kubectl apply`, `terraform apply`) stays silent.
 - **An `armorcode` command for use without an agent.** `pipx install git+https://github.com/armor-code/armorcode-skills` installs `ac.py` as `armorcode`, from a new `pyproject.toml` whose version comes from `ac.py`. Help, `--version` and the commands it suggests (a plan's Apply line, setup hints) use the name it was run as. The plugin doesn't use it and keeps running its own copy.
 - **`apply` refuses a plan built by a different version.** The plugin and an installed `armorcode` share `~/.armorcode`, so without this one could apply a plan the other wrote.
 - **The skill runs its own bundled `ac.py`,** not an `armorcode` command on the PATH, which may be another version.

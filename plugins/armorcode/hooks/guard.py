@@ -4,8 +4,9 @@
 Makes the agent ask the user before anything that changes an ArmorCode tenant runs, whatever the
 model decided, and blocks the obvious ways of exposing the API key or tampering with ac.py's state:
 
-  ask   `ac.py apply ...` (shows the plan's tenant, risk, steps and flags)
-  ask   `ac.py profile add ... --mode read-write`
+  ask   `ac.py apply ...` (shows the plan's tenant, risk, steps and flags), under any program name: a renamed,
+        copied, symlinked or pip-installed ac.py is caught by `apply` followed by a plan id or --confirm
+  ask   `ac.py profile add ... --mode read-write`, under any program name
   ask   curl/wget/httpie/python requests that send writes to an ArmorCode host directly
   ask   ArmorCode MCP tools whose action is a write verb (update, upload, execute, ...)
   deny  edits to ~/.armorcode (profiles, plans, the plan-signing key) other than through ac.py
@@ -69,15 +70,57 @@ def tokens(cmd):
         return cmd.split()
 
 
+def simple_commands(cmd):
+    """Token lists, one per simple command: split at ; & | ( ) and newlines, quotes removed."""
+    try:
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=";&|()\n")
+        lex.whitespace = " \t\r"
+        lex.whitespace_split = True
+        toks = list(lex)
+    except ValueError:
+        toks = re.sub(r"([;&|()\n])", r" \1 ", cmd).split()
+    cmds, cur = [], []
+    for t in toks:
+        if t and all(c in ";&|()\n" for c in t):
+            cmds.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    return [c for c in cmds + [cur] if c]
+
+
+def is_confirm_flag(tok):
+    name = tok.split("=", 1)[0]                 # argparse also takes --confirm=X and prefixes like --conf
+    return len(name) >= 3 and "--confirm".startswith(name)
+
+
 def is_ac_apply(cmd):
     toks = tokens(cmd)
     for i, t in enumerate(toks):
         if t.endswith("ac.py") and "apply" in toks[i + 1:i + 4]:
             return True
+    # Whatever the program is called (renamed, copied, symlinked, pip-installed): `apply` followed by a plan id
+    # or --confirm in the same simple command. `git apply x.diff` and `kubectl apply -f x.yaml` have neither.
+    for words in simple_commands(cmd):
+        for i, t in enumerate(words):
+            if t == "apply" and any(PLAN_ID.search(w) or is_confirm_flag(w) for w in words[i + 1:]):
+                return True
     flat = re.sub(r"['\"\\]", "", cmd)          # defeats ap''ply / ap\ply style splitting
     if re.search(r"ac\.py\b(\s+--profile\s+\S+)?\s+apply\b", flat):
         return True
+    if re.search(rf"\bapply\b[^;&|\n]*?\s(--confirm\b|{PLAN_ID.pattern}\b)", flat):   # e.g. inside bash -c "..."
+        return True
     return bool(re.search(r"\bac\b.*\bmain\s*\(.*apply", flat) or re.search(r"cmd_apply|EXECUTORS\[", flat))
+
+
+def is_rw_profile_add(cmd):
+    """`profile`, then `add` and a read-write mode, in one simple command (argparse takes the options anywhere)."""
+    for words in simple_commands(cmd):
+        if "profile" in words:
+            rest = words[words.index("profile") + 1:]
+            if "add" in rest and any(w == "read-write" or w.endswith("=read-write") for w in rest):
+                return True
+    return False
 
 
 def check_bash(cmd):
@@ -126,8 +169,7 @@ def check_bash(cmd):
     if is_ac_apply(cmd):
         decide("ask", "ArmorCode WRITE. This applies " + plan_summary(cmd) + "\nApprove only if this matches the "
                       "dry run you reviewed and you want this exact change made.")
-    toks = tokens(cmd)
-    if any(t.endswith("ac.py") for t in toks) and "profile" in toks and "add" in toks and "read-write" in toks:
+    if is_rw_profile_add(cmd):
         decide("ask", "ArmorCode: this creates a read-write profile, which allows reviewed plans to be applied to "
                       "that tenant (each still needs its own approval).")
 
@@ -197,7 +239,7 @@ def main():
     except SystemExit:
         raise
     except Exception:
-        if re.search(r"ac\.py.*apply", raw):
+        if re.search(rf"ac\.py.*apply|\bapply\b.*(--confirm|{PLAN_ID.pattern})", raw):
             decide("ask", "ArmorCode WRITE: applying a change plan. Approve only if you reviewed it.")
     sys.exit(0)
 
