@@ -24,6 +24,11 @@ ALLOWED_KEYS = {"name", "description", "license", "compatibility", "metadata", "
 EXCLUDE = {".DS_Store", "__pycache__"}
 
 
+def shipped(f):
+    """Files that go into the zips: no OS clutter, caches, or the *.egg-info a local `pip install .` leaves."""
+    return f.is_file() and not (set(f.parts) & EXCLUDE) and not any(p.endswith(".egg-info") for p in f.parts)
+
+
 def fail(msg):
     print(f"FAIL  {msg}")
     return 1
@@ -59,7 +64,7 @@ def directory_checks():
                                text=True, check=True).stdout.split()
         files = [ROOT / f for f in files]
     except Exception:
-        files = [f for f in PLUGIN.rglob("*") if f.is_file() and not (set(f.parts) & EXCLUDE)]
+        files = [f for f in PLUGIN.rglob("*") if shipped(f)]
     if len(files) > 512:
         errors += fail(f"directory: plugin has {len(files)} files (max 512)")
     for f in files:
@@ -182,7 +187,7 @@ def build():
     plugin_zip = DIST / f"armorcode-plugin-{version}.zip"
     with zipfile.ZipFile(plugin_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(PLUGIN.rglob("*")):
-            if f.is_file() and not (set(f.parts) & EXCLUDE):
+            if shipped(f):
                 z.write(f, f.relative_to(PLUGIN))
         z.writestr(".claude-plugin/marketplace.json", json.dumps(market, indent=2) + "\n")
     print(f"Built {plugin_zip} ({plugin_zip.stat().st_size:,} bytes)")
@@ -191,7 +196,7 @@ def build():
     skill_zip = DIST / f"armorcode-api-skill-{version}.zip"
     with zipfile.ZipFile(skill_zip, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(SKILL.rglob("*")):
-            if f.is_file() and not (set(f.parts) & EXCLUDE):
+            if shipped(f):
                 z.write(f, Path("armorcode-api") / f.relative_to(SKILL))
     print(f"Built {skill_zip} ({skill_zip.stat().st_size:,} bytes)")
 

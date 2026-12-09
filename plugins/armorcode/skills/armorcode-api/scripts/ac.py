@@ -33,6 +33,15 @@ import urllib.request
 from pathlib import Path
 
 VERSION = "1.2.1"
+
+
+def prog_name(argv0):
+    """`armorcode` when run as the command that pip or pipx installs (see pyproject.toml), otherwise `ac.py`."""
+    base = re.split(r"[\\/]", argv0 or "")[-1].lower()
+    return "armorcode" if base in ("armorcode", "armorcode.exe", "armorcode-script.py") else "ac.py"
+
+
+PROG = prog_name(sys.argv[0])
 IS_WINDOWS = os.name == "nt"
 DEFAULT_BASE_URL = "https://app.armorcode.com"
 HOME = Path(os.environ.get("ARMORCODE_HOME") or (Path.home() / ".armorcode")).expanduser()
@@ -331,7 +340,7 @@ class Client:
         5xx/network errors only for idempotent calls, so a write is never sent twice."""
         method = method.upper()
         if method != "GET" and not self.allow_writes and not (method == "POST" and is_read_post(path)):
-            raise Refused(f"{method} {path} changes data and can only be sent by `ac.py apply` for a reviewed plan.")
+            raise Refused(f"{method} {path} changes data and can only be sent by `{PROG} apply` for a reviewed plan.")
         if idempotent is None:
             idempotent = method == "GET"
         url = self.base + (path if path.startswith("/") else "/" + path)
@@ -422,7 +431,7 @@ def working_bu(c):
     bus = [b for b in business_units(c) if str(b.get("name", "")).lower() != "archive"]
     if len(bus) > 1:
         print(f"note: {len(bus)} business units visible; using '{bus[0]['name']}' ({bus[0]['id']}). Pin one with "
-              f"`ac.py profile add {c.profile_name} ... --business-unit ID`.", file=sys.stderr)
+              f"`{PROG} profile add {c.profile_name} ... --business-unit ID`.", file=sys.stderr)
     return bus[0]["id"] if bus else None
 
 
@@ -680,7 +689,7 @@ def render_plan(plan, max_steps=40):
         print("\nBackups   not needed: this only creates new objects")
     else:
         print("\nBackups   none (no readable target). Save the current state first if you may need to roll back.")
-    print(f"Apply     ac.py apply {plan['id']} --confirm {plan['hash'][:6]}" + (" " + " ".join(flags) if flags else ""))
+    print(f"Apply     {PROG} apply {plan['id']} --confirm {plan['hash'][:6]}" + (" " + " ".join(flags) if flags else ""))
     print("          Only run this after the user has reviewed this plan and explicitly approved it.")
 
 
@@ -1027,7 +1036,7 @@ def exec_findings_bulk(c, step):
            f"{sorted(set(job_states.values())) or 'n/a'}; sample verify {len(sample) - len(pending)}/{len(sample)}")
     if pending:
         msg += (f". Not yet visible on {pending[:5]} after {ASYNC_VERIFY_TIMEOUT}s: the job may still be running. "
-                "Re-check with `ac.py findings get ID` before concluding it failed.")
+                f"Re-check with `{PROG} findings get ID` before concluding it failed.")
     return ok, msg, None
 
 
@@ -1075,7 +1084,7 @@ def exec_upload(c, step):
         time.sleep(15)
     if busy:
         return False, (f"{len(busy)} earlier '{tool}' upload(s) to this subgroup are still processing "
-                       f"({busy[:3]}). Nothing was sent. Re-run apply once `ac.py scans --tool \"{tool}\"` shows "
+                       f"({busy[:3]}). Nothing was sent. Re-run apply once `{PROG} scans --tool \"{tool}\"` shows "
                        "them COMPLETED or FAILED."), None
     sd = step.get("scan_date") or (now_utc() - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     body = {"product": int(step["group_id"]), "subProduct": int(step["subgroup_id"]), "scanDate": sd, "fileName": step["upload_name"], "environment": step["environment"],
@@ -1110,7 +1119,7 @@ def exec_upload(c, step):
                     ok = st in ("COMPLETED", "PASSED")
                     return ok, f"scan {s.get('id')} {st} {counts} {s.get('errorMessage') or ''}".strip(), s
     return False, ("uploaded, but the scan's result wasn't seen within the wait. Nothing will be re-sent if you "
-                   "re-run apply; check `ac.py scans --file " + step["upload_name"] + " --pages 5` instead."), None
+                   f"re-run apply; check `{PROG} scans --file " + step["upload_name"] + " --pages 5` instead."), None
 
 
 def exec_restore(c, step):
@@ -1199,7 +1208,7 @@ def cmd_profile(args):
             star = "*" if n == cfg.get("default") else " "
             print(f"{star} {n:<14} {p.get('mode'):<11} {p.get('base_url'):<34} {src}  {p.get('label', '')}")
         if not cfg.get("profiles"):
-            print("No profiles yet. Add one with `ac.py profile add NAME --token-env VAR --mode read-only`.")
+            print(f"No profiles yet. Add one with `{PROG} profile add NAME --token-env VAR --mode read-only`.")
     elif args.action == "use":
         if args.name not in (cfg.get("profiles") or {}):
             raise Refused(f"Profile '{args.name}' not found.")
@@ -1241,7 +1250,7 @@ def cmd_query(c, args):
     path = args.path.split("?")[0].rstrip("/")
     if not any(re.fullmatch(p, path) for p in READ_ONLY_POSTS):
         raise Refused(f"{args.path} is not a known read-only POST endpoint, so it is treated as a change: build a plan "
-                      f"with `ac.py plan raw POST {args.path} --body ...` and get the user's approval.")
+                      f"with `{PROG} plan raw POST {args.path} --body ...` and get the user's approval.")
     params = dict(p.split("=", 1) for p in args.param or [])
     body = load_body(args.body) or {}
     if re.fullmatch(r"/api/findings|/user/findings/(findingStats/all|findings-filters|under-review)", path) \
@@ -1395,7 +1404,7 @@ def cmd_hierarchy_export(c, args):
     text = json.dumps(doc, indent=2, ensure_ascii=False)
     Path(args.out).expanduser().write_text(text, encoding="utf-8")
     print(f"Exported {len(doc['groups'])} groups / {sum(len(g['subgroups']) for g in doc['groups'])} subgroups "
-          f"to {args.out}. Keep it in version control; edit it and run `ac.py plan hierarchy-sync --desired {args.out}`.")
+          f"to {args.out}. Keep it in version control; edit it and run `{PROG} plan hierarchy-sync --desired {args.out}`.")
     return EXIT_OK
 
 
@@ -1621,7 +1630,7 @@ def cmd_spec(c, args):
 def plan_raw(c, args):
     method = args.method.upper()
     if method == "GET":
-        raise Refused("GET requests don't change anything; use `ac.py get`.")
+        raise Refused(f"GET requests don't change anything; use `{PROG} get`.")
     body = load_body(args.body)
     params = dict(p.split("=", 1) for p in args.param or [])
     risk, why = classify_request(method, args.path, params)
@@ -1673,7 +1682,7 @@ def plan_raw(c, args):
                     if n == 0:
                         warnings.append("The filter matches 0 findings, so this change would do nothing. Plain filter "
                                         "values are case-sensitive (severity 'Critical', status 'OPEN'); check them "
-                                        "with `ac.py findings count --filters ...`.")
+                                        f"with `{PROG} findings count --filters ...`.")
                     if n > LARGE_BULK:
                         if not args.allow_large:
                             raise Refused(f"The filter matches {n:,} findings, above the {LARGE_BULK:,} safety cap. "
@@ -2387,11 +2396,17 @@ def cmd_apply(c, args):
     plan, ppath = load_plan(args.plan_id)
     if plan.get("applied_at"):
         raise Refused(f"Plan {plan['id']} was already applied at {plan['applied_at']}. Build a new plan.")
+    # The plugin's ac.py and a pip-installed `armorcode` share HOME, so one could pick up the other's plan.
+    # Steps are only guaranteed to mean the same thing to the version that wrote them.
+    if plan.get("tool_version") != VERSION:
+        raise Refused(f"Plan {plan['id']} was built by version {plan.get('tool_version')} of this tool, and this is "
+                      f"{VERSION}. The plugin and an installed `armorcode` command share {HOME}, so apply a plan "
+                      f"with the copy that built it, or rebuild the plan with this one.")
     if plan["base_url"] != c.base or plan["profile"] != c.profile_name:
         raise Refused(f"Plan was built for {plan['profile']} ({plan['base_url']}), not {c.profile_name} ({c.base}).")
     if not c.writable:
         raise Refused(f"Profile '{c.profile_name}' is read-only. Changes need a read-write profile "
-                      f"(`ac.py profile add NAME --mode read-write ...`), created deliberately by the user.")
+                      f"(`{PROG} profile add NAME --mode read-write ...`), created deliberately by the user.")
     if not hmac.compare_digest(plan_hash(plan), plan.get("hash", "")):
         raise Refused("The plan file was modified after it was created (or on another machine). Build a new plan.")
     if args.confirm != plan["hash"][:6]:
@@ -2463,9 +2478,10 @@ def cmd_audit(c, args):
 # ----------------------------------------------------------------------------------------------- argument parsing
 
 def build_parser():
-    ap = argparse.ArgumentParser(prog="ac.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(prog=PROG, description=__doc__.replace("ac.py", PROG),
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--profile", help="profile name (default: ARMORCODE_PROFILE or the configured default)")
-    ap.add_argument("--version", action="version", version=f"ac.py {VERSION}")
+    ap.add_argument("--version", action="version", version=f"{PROG} {VERSION}")
     sub = ap.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("profile", help="manage tenant profiles (no token values are stored)")

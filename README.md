@@ -83,6 +83,19 @@ Start a new session after installing. Every route needs Python 3.8+ where the ag
 
 Where no hook runs, the guardrails rest on the skill's plan-and-approve flow and the CLI's own write gate: read-only profiles, signed plans and confirmation codes. A [getting-started guide](https://github.com/armor-code/armorcode-skills/releases/latest) (PDF) is attached to each release.
 
+### Command line, without an agent
+
+To run the CLI yourself as an `armorcode` command, for scripts, CI jobs or quick lookups, install it with [pipx](https://pipx.pypa.io/):
+
+```sh
+pipx install git+https://github.com/armor-code/armorcode-skills
+armorcode --help
+```
+
+That installs the latest release. To pin a release that includes the command, add `@` and its tag to the URL. Update with `pipx upgrade armorcode-cli`. `uv tool install` works the same way. Don't `pip install` it into a shared environment: its module is called `ac`, which other packages may also use.
+
+It uses the same profiles, plans and backups as the plugin, in `~/.armorcode`, so the [setup](#setup-five-minutes) below applies with `armorcode` in place of `ac.py`. A plan can only be applied by the version that built it, so if your `armorcode` and your plugin are on different versions, apply each plan with the one that made it. No approval hook runs here, because you type `apply` yourself; read-only profiles, signed plans and confirmation codes still apply.
+
 ## Setup (five minutes)
 
 1. In ArmorCode, go to **Manage > Integrations > ArmorCode API > Create New Key**. Choose type **API**, a read-only role, a scope (hierarchy or groups) and an expiry.

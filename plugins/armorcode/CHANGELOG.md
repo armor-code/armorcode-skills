@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **An `armorcode` command for use without an agent.** `pipx install git+https://github.com/armor-code/armorcode-skills` installs `ac.py` as `armorcode`, from a new `pyproject.toml` whose version comes from `ac.py`. Help, `--version` and the commands it suggests (a plan's Apply line, setup hints) use the name it was run as. The plugin doesn't use it and keeps running its own copy.
+- **`apply` refuses a plan built by a different version.** The plugin and an installed `armorcode` share `~/.armorcode`, so without this one could apply a plan the other wrote.
+- **The skill runs its own bundled `ac.py`,** not an `armorcode` command on the PATH, which may be another version.
+- `tools/build.py` keeps local `*.egg-info` build folders out of the release zips. CI installs the package on every OS and checks that the command runs.
+
 ## 1.2.1 — 2026-11-16
 
 Ready for Anthropic's plugin directory. Nothing changes in what the skill or `ac.py` does.
